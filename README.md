@@ -349,7 +349,13 @@ See [`.env.example`](.env.example) for all options.
 
 ## Demo
 
-*(Demo video coming soon)*
+<div align="center">
+
+[![Halo Demo](https://img.youtube.com/vi/8GwRRUqeBKo/maxresdefault.jpg)](https://youtu.be/8GwRRUqeBKo)
+
+**▶ Watch the demo on YouTube →**
+
+</div>
 
 **The killer demo flow:**
 1. Browse something sensitive (health, legal, financial)
