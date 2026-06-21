@@ -115,9 +115,6 @@ export default function Onboarding() {
       {isDevMode() && (
         <div className="mb-4 flex items-center justify-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2">
           <span className="text-xs font-medium text-amber-400">DEV MODE</span>
-          <span className="text-xs text-halo-text-muted">
-            Using z.ai API directly (no wallet or 0G tokens needed)
-          </span>
         </div>
       )}
 
