@@ -134,11 +134,11 @@ export default function ChatView() {
       });
     } catch (err: any) {
       console.error('[Halo] Inference error:', err);
-      setError(err.message || 'Inference failed. Make sure your account is funded.');
+      setError(err.message || 'Inference failed.');
 
       // Update placeholder with error
       updateMessage(assistantId, {
-        content: `⚠️ Error: ${err.message || 'Inference failed'}. Check that your 0G account is funded.`,
+        content: `⚠️ ${err.message || 'Inference failed'}`,
         sealed: false,
       });
     } finally {

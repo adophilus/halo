@@ -10,7 +10,7 @@
 // SDK: @0gfoundation/0g-compute-ts-sdk
 // Docs: https://docs.0g.ai/developer-hub/building-on-0g/compute-network/inference
 
-import { BrowserProvider } from 'ethers';
+import { BrowserProvider, formatEther } from 'ethers';
 import { createZGComputeNetworkBroker } from '@0gfoundation/0g-compute-ts-sdk';
 import { createWalletProxy } from '../wallet-proxy';
 import type { OgService, TeeProof } from '../../types';
@@ -18,6 +18,11 @@ import type { OgService, TeeProof } from '../../types';
 // The broker is our gateway to 0G Compute
 let broker: any = null;
 let activeService: OgService | null = null;
+
+// Minimum funds needed:
+// - 1 0G for provider sub-account creation (contract-enforced MIN_TRANSFER_AMOUNT)
+// - ~0.1 0G for gas across deposit + transfer + acknowledge transactions
+const MIN_BALANCE_0G = 1.1;
 
 /**
  * Initialize the 0G Compute broker using the browser wallet (MetaMask).
@@ -33,6 +38,80 @@ export async function initCompute(): Promise<void> {
   const provider = new BrowserProvider(wallet);
   const signer = await provider.getSigner();
   broker = await createZGComputeNetworkBroker(signer);
+}
+
+/**
+ * Get the wallet's 0G token balance (in whole tokens, e.g. 0.5).
+ */
+export async function getWalletBalance(): Promise<number> {
+  const wallet = createWalletProxy();
+  const provider = new BrowserProvider(wallet);
+  const signer = await provider.getSigner();
+  const address = await signer.getAddress();
+  const balance = await provider.getBalance(address);
+  return parseFloat(formatEther(balance));
+}
+
+/**
+ * Set up the 0G Compute account for first use.
+ *
+ * This is a one-time on-chain operation:
+ * 1. Deposit 0G tokens from wallet into the compute ledger
+ * 2. Acknowledge the provider's TEE signer (creates sub-account with 1 0G)
+ *
+ * Requires wallet balance >= 1.1 0G (1 0G for sub-account + gas).
+ *
+ * @throws Error if balance is insufficient or on-chain tx fails.
+ */
+export async function setupComputeAccount(): Promise<void> {
+  await initCompute();
+  const svc = await getActiveService();
+
+  // Check if already set up
+  try {
+    const alreadyDone = await broker.inference.acknowledged(svc.provider);
+    if (alreadyDone) return;
+  } catch {
+    // Ignore — will attempt setup below
+  }
+
+  // Check wallet balance
+  const balance = await getWalletBalance();
+  if (balance < MIN_BALANCE_0G) {
+    throw new Error(
+      `Insufficient balance: ${balance.toFixed(4)} 0G. ` +
+        `You need at least ${MIN_BALANCE_0G} 0G for AI inference ` +
+        `(1 0G sub-account + gas). Get tokens from faucet.0g.ai`
+    );
+  }
+
+  // Step 1: Deposit to ledger
+  // Keep a small reserve for gas, deposit the rest
+  const gasReserve = 0.05;
+  const depositAmount = balance - gasReserve;
+  await broker.ledger.depositFund(depositAmount);
+
+  // Step 2: Acknowledge provider + create sub-account
+  // This transfers 1 0G from ledger to provider sub-account (contract minimum)
+  await broker.inference.acknowledgeProviderSigner(svc.provider);
+}
+
+/**
+ * Ensure the compute account is set up before running inference.
+ * If not, calls setupComputeAccount() (one-time on-chain setup).
+ */
+async function ensureComputeReady(): Promise<void> {
+  await initCompute();
+  const svc = await getActiveService();
+
+  try {
+    const isAck = await broker.inference.acknowledged(svc.provider);
+    if (isAck) return;
+  } catch {
+    // Account check failed — try setup
+  }
+
+  await setupComputeAccount();
 }
 
 /**
@@ -70,35 +149,6 @@ export async function getActiveService(): Promise<OgService> {
 }
 
 /**
- * Fund the compute provider sub-account.
- * Minimum: 1 0G token. Requires a main account with >= 3 0G deposited.
- *
- * @param amount - Amount in 0G tokens (whole tokens, e.g. 1 = 1 0G)
- */
-export async function fundProvider(amount: number = 1): Promise<void> {
-  await initCompute();
-  const svc = await getActiveService();
-
-  const amountWei = BigInt(amount) * BigInt(10) ** BigInt(18);
-  await broker.ledger.transferFund(
-    svc.provider,
-    'inference',
-    amountWei
-  );
-}
-
-/**
- * Deposit 0G tokens to the main compute account.
- * Minimum: 3 0G tokens for ledger creation.
- *
- * @param amount - Amount in 0G tokens
- */
-export async function depositFunds(amount: number): Promise<void> {
-  await initCompute();
-  await broker.ledger.depositFund(amount);
-}
-
-/**
  * Run AI inference through 0G Compute (TEE-sealed).
  *
  * This is the core of Halo's privacy promise:
@@ -115,6 +165,9 @@ export async function runInference(
 ): Promise<{ text: string; proof: TeeProof | null }> {
   await initCompute();
   const svc = await getActiveService();
+
+  // Ensure compute account is funded and provider is acknowledged
+  await ensureComputeReady();
 
   // Step 1: Get provider metadata (endpoint URL + model name)
   const { endpoint, model } = await broker.inference.getServiceMetadata(
@@ -157,7 +210,7 @@ export async function runInference(
         chatId
       );
       proof = {
-        verified: isValid !== false,
+        verified: isValid !== false && isValid !== null,
         providerAddress: svc.provider,
         chatId,
         timestamp: Date.now(),
