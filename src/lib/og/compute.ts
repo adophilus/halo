@@ -12,6 +12,7 @@
 
 import { BrowserProvider } from 'ethers';
 import { createZGComputeNetworkBroker } from '@0gfoundation/0g-compute-ts-sdk';
+import { createWalletProxy } from '../wallet-proxy';
 import type { OgService, TeeProof } from '../../types';
 
 // The broker is our gateway to 0G Compute
@@ -21,11 +22,15 @@ let activeService: OgService | null = null;
 /**
  * Initialize the 0G Compute broker using the browser wallet (MetaMask).
  * Must be called before any inference operation.
+ *
+ * Wallet access goes through the content-script bridge since the side panel
+ * runs on chrome-extension:// origin (MetaMask doesn't inject there).
  */
 export async function initCompute(): Promise<void> {
   if (broker) return;
 
-  const provider = new BrowserProvider(window.ethereum);
+  const wallet = createWalletProxy();
+  const provider = new BrowserProvider(wallet);
   const signer = await provider.getSigner();
   broker = await createZGComputeNetworkBroker(signer);
 }

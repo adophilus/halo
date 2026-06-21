@@ -47,25 +47,28 @@ export const METAMASK_PARAMS = {
   blockExplorerUrls: [OG_CONFIG.chainScanUrl],
 };
 
+import { createWalletProxy } from '../wallet-proxy';
+
 /**
  * Ensures MetaMask is connected to the 0G testnet.
  * Switches network if needed, adds it if it doesn't exist.
+ *
+ * Wallet requests go through the content-script bridge:
+ *   side panel → chrome.tabs.sendMessage → content script → injected script → MetaMask
  */
 export async function ensureCorrectChain(): Promise<void> {
-  if (!window.ethereum) {
-    throw new Error('MetaMask not found. Please install MetaMask to use Halo.');
-  }
+  const wallet = createWalletProxy();
 
   try {
     // Try switching to 0G chain
-    await window.ethereum.request({
+    await wallet.request({
       method: 'wallet_switchEthereumChain',
       params: [{ chainId: METAMASK_PARAMS.chainId }],
     });
   } catch (switchError: any) {
     // Chain not added yet — add it
-    if (switchError.code === 4902) {
-      await window.ethereum.request({
+    if (switchError.code === 4902 || switchError.message?.includes('4902')) {
+      await wallet.request({
         method: 'wallet_addEthereumChain',
         params: [METAMASK_PARAMS],
       });
@@ -76,21 +79,12 @@ export async function ensureCorrectChain(): Promise<void> {
 }
 
 /**
- * Gets the wallet address from MetaMask.
+ * Gets the wallet address from MetaMask via the content-script bridge.
  */
 export async function getWalletAddress(): Promise<string> {
-  if (!window.ethereum) {
-    throw new Error('MetaMask not found');
-  }
-  const accounts = await window.ethereum.request({
+  const wallet = createWalletProxy();
+  const accounts = (await wallet.request({
     method: 'eth_requestAccounts',
-  });
+  })) as string[];
   return accounts[0];
-}
-
-// TypeScript declaration for window.ethereum
-declare global {
-  interface Window {
-    ethereum?: any;
-  }
 }

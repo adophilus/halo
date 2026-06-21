@@ -12,6 +12,7 @@
 import { BrowserProvider } from 'ethers';
 import { Indexer, MemData } from '@0gfoundation/0g-storage-ts-sdk';
 import { OG_CONFIG } from './chain';
+import { createWalletProxy } from '../wallet-proxy';
 import { getEncryptionKey, generateAndStoreKey } from '../crypto/encryption';
 
 let indexer: Indexer | null = null;
@@ -19,11 +20,13 @@ let signer: any = null;
 
 /**
  * Initialize the 0G Storage indexer and wallet signer.
+ * Uses the content-script bridge for MetaMask access.
  */
 export async function initStorage(): Promise<void> {
   if (indexer && signer) return;
 
-  const provider = new BrowserProvider(window.ethereum);
+  const wallet = createWalletProxy();
+  const provider = new BrowserProvider(wallet);
   signer = await provider.getSigner();
   indexer = new Indexer(OG_CONFIG.indexerUrl);
 }

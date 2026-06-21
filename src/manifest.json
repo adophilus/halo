@@ -17,6 +17,12 @@
       "matches": ["<all_urls>"],
       "js": ["src/content/content-script.ts"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content/injected-script.ts"],
+      "run_at": "document_idle",
+      "world": "MAIN"
     }
   ],
   "action": {
