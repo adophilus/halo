@@ -15,7 +15,7 @@ import type { OgService } from '../../types';
 
 const API_URL = import.meta.env.VITE_OPENAI_COMPATIBLE_API_URL || '';
 const API_KEY = import.meta.env.VITE_OPENAI_COMPATIBLE_API_KEY || '';
-const MODEL = import.meta.env.VITE_OPENAI_COMPATIBLE_MODEL || 'glm-4.5-air';
+const MODEL = import.meta.env.VITE_OPENAI_COMPATIBLE_MODEL || 'glm-5.1';
 
 export class OpenAICompatProvider implements InferenceProvider {
   readonly id = 'openai-compat';
