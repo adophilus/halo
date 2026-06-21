@@ -17,7 +17,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 });
 
 // Forward messages between side panel and content scripts when needed
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, _sender, _sendResponse) => {
   // If the side panel needs page content from a specific tab,
   // it can use chrome.tabs.sendMessage directly.
   // This listener is for any background-level coordination.

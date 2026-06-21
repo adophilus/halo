@@ -5,7 +5,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useStore } from '../../store';
 import { runInference, buildSystemPrompt } from '../../lib/og/compute';
-import type { ChatMessage, PageContent, TeeProof } from '../../types';
+import type { ChatMessage, PageContent } from '../../types';
 
 const QUICK_ACTIONS = [
   { label: 'Summarize', prompt: 'Summarize this page in a few key points.' },
@@ -18,7 +18,6 @@ export default function ChatView() {
     messages,
     addMessage,
     updateMessage,
-    pageContent,
     setPageContent,
     privacy,
     setPrivacy,
@@ -318,7 +317,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
               TEE Unverified
             </span>
           )}
-          {message.teeVerified === null && !isLoading && (
+          {message.teeVerified === null && (
             <span className="privacy-badge bg-halo-surface text-halo-text-muted border border-halo-border">
               Sealed (no proof)
             </span>

@@ -20,8 +20,6 @@ export function extractPageContent(): PageContent {
   const siteName =
     getMetaContent('og:site_name') ||
     new URL(url).hostname.replace('www.', '');
-  const description =
-    getMetaContent('description') || getMetaContent('og:description') || '';
 
   // Extract main content
   const text = extractMainText();

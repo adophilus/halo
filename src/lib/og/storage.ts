@@ -10,7 +10,7 @@
 // Docs: https://docs.0g.ai/developer-hub/building-on-0g/storage/sdk
 
 import { BrowserProvider } from 'ethers';
-import { Indexer, ZgBlob } from '@0gfoundation/0g-storage-ts-sdk';
+import { Indexer, MemData } from '@0gfoundation/0g-storage-ts-sdk';
 import { OG_CONFIG } from './chain';
 import { getEncryptionKey, generateAndStoreKey } from '../crypto/encryption';
 
@@ -48,18 +48,18 @@ export async function uploadEncryptedMemory(
   // Ensure we have an encryption key
   const key = await getOrCreateKey();
 
-  // Wrap data as ZgBlob (browser-compatible)
-  const blob = new ZgBlob(new Blob([data]));
+  // Wrap data as MemData (in-memory upload, browser-compatible)
+  const memData = new MemData(data);
 
   // Compute merkle tree (required before upload)
-  const [tree, treeErr] = await blob.merkleTree();
+  const [_tree, treeErr] = await memData.merkleTree();
   if (treeErr !== null) {
     throw new Error(`Merkle tree error: ${treeErr}`);
   }
 
   // Upload with AES-256 client-side encryption
   const [tx, uploadErr] = await indexer!.upload(
-    blob,
+    memData,
     OG_CONFIG.rpcUrl,
     signer,
     {
