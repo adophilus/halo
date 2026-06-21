@@ -4,6 +4,7 @@
 
 import { useEffect } from 'react';
 import { useStore } from '../store';
+import { isDevMode } from '../lib/ai';
 import Onboarding from './components/Onboarding';
 import ChatView from './components/ChatView';
 import PrivacyPanel from './components/PrivacyPanel';
@@ -35,10 +36,17 @@ export default function App() {
             </svg>
           </div>
           <span className="font-semibold text-halo-text">Halo</span>
-          <span className="privacy-badge privacy-badge-sealed">
-            <span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />
-            Sealed
-          </span>
+          {isDevMode() ? (
+            <span className="privacy-badge bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+              DEV
+            </span>
+          ) : (
+            <span className="privacy-badge privacy-badge-sealed">
+              <span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />
+              Sealed
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1">

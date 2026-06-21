@@ -4,7 +4,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useStore } from '../../store';
-import { runInference, buildSystemPrompt } from '../../lib/og/compute';
+import { getInferenceProvider, buildSystemPrompt } from '../../lib/ai';
 import type { ChatMessage, PageContent } from '../../types';
 
 const QUICK_ACTIONS = [
@@ -113,20 +113,21 @@ export default function ChatView() {
         { role: 'user', content: text + pageContext },
       ];
 
-      // 4. Run inference through 0G Compute (TEE-sealed)
-      const { text: responseText, proof } = await runInference(apiMessages);
+      // 4. Run inference through the active provider (0G Compute or dev API)
+      const { text: responseText, proof } = await getInferenceProvider().runInference(apiMessages);
 
       // 5. Update the assistant message with the response
+      const provider = getInferenceProvider();
       updateMessage(assistantId, {
         content: responseText,
-        sealed: true,
+        sealed: provider.sealed,
         teeVerified: proof?.verified ?? null,
         providerAddress: proof?.providerAddress || service?.provider,
       });
 
       // 6. Update privacy status
       setPrivacy({
-        inferenceSealed: true,
+        inferenceSealed: provider.sealed,
         teeVerified: proof?.verified ?? false,
         dataExposedBytes: 0,
         lastVerification: proof?.timestamp ?? null,

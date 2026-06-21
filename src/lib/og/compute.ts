@@ -233,6 +233,19 @@ export async function runInference(
 }
 
 /**
+ * Check if the provider has been acknowledged (account is set up).
+ */
+export async function isProviderAcknowledged(): Promise<boolean> {
+  await initCompute();
+  const svc = await getActiveService();
+  try {
+    return await broker.inference.acknowledged(svc.provider);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Build the system prompt that gives Halo its personality and instructions.
  * Includes page context for page-aware responses.
  */

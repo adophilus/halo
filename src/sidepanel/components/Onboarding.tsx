@@ -8,13 +8,34 @@
 import { useState } from 'react';
 import { useStore } from '../../store';
 import { ensureCorrectChain, getWalletAddress } from '../../lib/og/chain';
-import { discoverService } from '../../lib/og/compute';
+import { getInferenceProvider, isDevMode } from '../../lib/ai';
 
 export default function Onboarding() {
   const { setWallet, setView, setError, error, setLoading, isLoading, loadingMessage } =
     useStore();
   const [step, setStep] = useState<'intro' | 'connecting' | 'error'>('intro');
 
+  // --- Dev Mode: skip wallet, go straight to chat ---
+  async function handleDevStart() {
+    setLoading(true, 'Starting in dev mode...');
+    try {
+      const provider = getInferenceProvider();
+      await provider.init();
+      const service = await provider.discoverService();
+      useStore.getState().setService(service);
+
+      // Fake wallet state for UI consistency
+      setWallet({ connected: true, address: '0xDEV...MODE' });
+      setLoading(false);
+      setView('chat');
+    } catch (err: any) {
+      setError(err.message || 'Failed to start dev mode');
+      setStep('error');
+      setLoading(false);
+    }
+  }
+
+  // --- Production Mode: connect MetaMask, switch chain, discover services ---
   async function handleConnect() {
     setStep('connecting');
     setError(null);
@@ -33,10 +54,12 @@ export default function Onboarding() {
       setWallet({ connected: true, address });
       setStep('intro');
 
-      // 4. Discover available 0G Compute services
+      // 4. Discover available AI services
       setLoading(true, 'Discovering AI services...');
       try {
-        const service = await discoverService();
+        const provider = getInferenceProvider();
+        await provider.init();
+        const service = await provider.discoverService();
         useStore.getState().setService(service);
       } catch (svcErr) {
         console.warn('[Halo] Service discovery failed:', svcErr);
@@ -88,6 +111,16 @@ export default function Onboarding() {
         />
       </div>
 
+      {/* Dev Mode Badge */}
+      {isDevMode() && (
+        <div className="mb-4 flex items-center justify-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2">
+          <span className="text-xs font-medium text-amber-400">DEV MODE</span>
+          <span className="text-xs text-halo-text-muted">
+            Using z.ai API directly (no wallet or 0G tokens needed)
+          </span>
+        </div>
+      )}
+
       {/* Error State */}
       {step === 'error' && error && (
         <div className="mb-4 w-full rounded-lg border border-red-500/20 bg-red-500/5 p-3">
@@ -105,29 +138,44 @@ export default function Onboarding() {
         </div>
       )}
 
-      {/* Connect Button */}
-      <button
-        onClick={handleConnect}
-        disabled={isLoading}
-        className="halo-btn-primary w-full flex items-center justify-center gap-2"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
-        </svg>
-        Connect MetaMask
-      </button>
-
-      <p className="mt-4 text-center text-xs text-halo-text-muted">
-        You'll need 0G testnet tokens from{' '}
-        <a
-          href="https://faucet.0g.ai"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-halo-primary hover:underline"
+      {/* Connect / Start Button */}
+      {isDevMode() ? (
+        <button
+          onClick={handleDevStart}
+          disabled={isLoading}
+          className="halo-btn-primary w-full flex items-center justify-center gap-2"
         >
-          faucet.0g.ai
-        </a>
-      </p>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+            <path d="M5 3l14 9-14 9V3z" fill="currentColor" />
+          </svg>
+          Start (Dev Mode)
+        </button>
+      ) : (
+        <button
+          onClick={handleConnect}
+          disabled={isLoading}
+          className="halo-btn-primary w-full flex items-center justify-center gap-2"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
+          </svg>
+          Connect MetaMask
+        </button>
+      )}
+
+      {!isDevMode() && (
+        <p className="mt-4 text-center text-xs text-halo-text-muted">
+          You'll need 0G testnet tokens from{' '}
+          <a
+            href="https://faucet.0g.ai"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-halo-primary hover:underline"
+          >
+            faucet.0g.ai
+          </a>
+        </p>
+      )}
     </div>
   );
 }
