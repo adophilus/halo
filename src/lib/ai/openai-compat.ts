@@ -2,18 +2,20 @@
 // OpenAI-Compatible Provider (Development)
 // ============================================================================
 //
-// Uses any OpenAI-compatible API endpoint (z.ai, OpenAI, Together, etc.)
-// for local development and testing without needing 0G tokens or wallet.
+// Uses the Vercel AI SDK with any OpenAI-compatible API endpoint.
+// For local development and testing without needing 0G tokens or wallet.
 //
 // Responses are NOT TEE-sealed — proof is always null.
 // This is for development only. Production uses ZeroGProvider.
 
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { generateText } from 'ai';
 import type { InferenceProvider, InferenceResult } from './types';
 import type { OgService } from '../../types';
 
-const API_URL = import.meta.env.VITE_ZAI_API_URL || '';
-const API_KEY = import.meta.env.VITE_ZAI_API_KEY || '';
-const MODEL = import.meta.env.VITE_ZAI_MODEL || 'glm-4.5-air';
+const API_URL = import.meta.env.VITE_OPENAI_COMPATIBLE_API_URL || '';
+const API_KEY = import.meta.env.VITE_OPENAI_COMPATIBLE_API_KEY || '';
+const MODEL = import.meta.env.VITE_OPENAI_COMPATIBLE_MODEL || 'glm-4.5-air';
 
 export class OpenAICompatProvider implements InferenceProvider {
   readonly id = 'openai-compat';
@@ -22,20 +24,29 @@ export class OpenAICompatProvider implements InferenceProvider {
   readonly sealed = false;
 
   private service: OgService | null = null;
+  private client: ReturnType<typeof createOpenAICompatible> | null = null;
 
   async init(): Promise<void> {
+    if (this.client) return;
+
     if (!API_URL || !API_KEY) {
       throw new Error(
-        'Dev mode requires VITE_ZAI_API_URL and VITE_ZAI_API_KEY in .env.local'
+        'Dev mode requires VITE_OPENAI_COMPATIBLE_API_URL and VITE_OPENAI_COMPATIBLE_API_KEY in .env.local'
       );
     }
+
+    this.client = createOpenAICompatible({
+      name: 'openai-compatible',
+      baseURL: API_URL,
+      apiKey: API_KEY,
+    });
   }
 
   async discoverService(): Promise<OgService> {
     if (this.service) return this.service;
 
     this.service = {
-      provider: 'dev-mode-zai',
+      provider: 'dev-mode',
       serviceType: 'chatbot',
       model: MODEL,
       teeMode: 'DEV',
@@ -48,22 +59,10 @@ export class OpenAICompatProvider implements InferenceProvider {
   ): Promise<InferenceResult> {
     await this.init();
 
-    const response = await fetch(`${API_URL}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${API_KEY}`,
-      },
-      body: JSON.stringify({ messages, model: MODEL }),
+    const { text } = await generateText({
+      model: this.client!(MODEL),
+      messages: messages as any,
     });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`API error (${response.status}): ${errText}`);
-    }
-
-    const data = await response.json();
-    const text = data.choices?.[0]?.message?.content || '';
 
     // No TEE proof in dev mode
     return { text, proof: null };
